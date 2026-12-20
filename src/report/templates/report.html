@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F2EDE3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F2EDE3" style="background-color:#F2EDE3;padding:32px 0;">
+<tr><td align="center">
+<table width="640" cellpadding="0" cellspacing="0" bgcolor="#FDFBF7" style="max-width:640px;width:100%;background-color:#FDFBF7;border:1px solid #E5DDCC;border-radius:14px;">
+
+  <!-- HEADER -->
+  <tr><td style="padding:32px 36px 24px;border-bottom:1px solid #EAE3D5;">
+    <table width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td>
+          <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#9C4A28;font-weight:600;margin-bottom:8px;">Stock Report Agent</div>
+          <div style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:400;color:#29261F;line-height:1.2;">{{ report_title }}</div>
+          <div style="font-size:12px;color:#8A857A;margin-top:6px;">{{ report_date }} &nbsp;&middot;&nbsp; {{ market_status }}</div>
+        </td>
+        <td align="right" style="vertical-align:top;">
+          <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+            <tr><td bgcolor="#F5EFE3" style="background-color:#F5EFE3;border:1px solid #E5DDCC;border-radius:10px;padding:14px 18px;text-align:center;">
+              <div style="font-size:10px;letter-spacing:1px;color:#8A857A;text-transform:uppercase;margin-bottom:4px;">Portfolio</div>
+              <div style="font-size:21px;font-weight:700;color:#29261F;">${{ "{:,.0f}".format(portfolio.total_value) }}</div>
+              <div style="font-size:12px;font-weight:600;color:{{ '#1E7A50' if portfolio.day_change_pct >= 0 else '#B3402E' }};margin-top:2px;">
+                {{ '+' if portfolio.day_change_pct >= 0 else '' }}{{ "%.2f"|format(portfolio.day_change_pct) }}% today
+              </div>
+            </td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </td></tr>
+
+  <!-- PORTFOLIO SNAPSHOT -->
+  <tr><td style="padding:24px 36px 8px;">
+    <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#9C4A28;font-weight:600;margin-bottom:14px;">Portfolio Snapshot</div>
+    <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+      <tr style="border-bottom:1px solid #E5DDCC;">
+        <td style="padding:7px 0;font-size:10px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;width:25%;">Ticker</td>
+        <td style="padding:7px 0;font-size:10px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;text-align:right;width:15%;">Weight</td>
+        <td style="padding:7px 0;font-size:10px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;text-align:right;width:18%;">Price</td>
+        <td style="padding:7px 0;font-size:10px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;text-align:right;width:18%;">Today</td>
+        <td style="padding:7px 0;font-size:10px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;text-align:right;width:24%;">Unrealized</td>
+      </tr>
+      {% for h in portfolio.holdings[:12] %}
+      <tr style="border-bottom:1px solid #F0EADC;">
+        <td style="padding:8px 0;">
+          <span style="font-size:13px;font-weight:600;color:#29261F;">{{ h.ticker }}</span>
+          {% if h.portfolio_weight_pct >= 20 %}<span style="font-size:9px;background-color:#F7E5E0;color:#9C3722;border-radius:3px;padding:1px 5px;margin-left:6px;">CONC</span>{% endif %}
+        </td>
+        <td style="padding:8px 0;font-size:12px;color:#57534A;text-align:right;">{{ "%.1f"|format(h.portfolio_weight_pct) }}%</td>
+        <td style="padding:8px 0;font-size:12px;color:#57534A;text-align:right;">${{ "{:,.2f}".format(h.current_price) }}</td>
+        <td style="padding:8px 0;font-size:12px;font-weight:600;text-align:right;color:{{ '#1E7A50' if h.day_change_pct >= 0 else '#B3402E' }};">
+          {{ '+' if h.day_change_pct >= 0 else '' }}{{ "%.2f"|format(h.day_change_pct) }}%
+        </td>
+        <td style="padding:8px 0;font-size:12px;text-align:right;color:{{ '#1E7A50' if h.unrealized_pnl >= 0 else '#B3402E' }};">
+          {{ '+' if h.unrealized_pnl >= 0 else '-' }}${{ "{:,.0f}".format(h.unrealized_pnl|abs) }}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </td></tr>
+
+  <!-- CHARTS -->
+  <tr><td style="padding:16px 36px 8px;">
+    <img src="{{ chart_src.portfolio_vs_spy }}" width="568" style="width:100%;max-width:568px;border-radius:8px;display:block;border:1px solid #EAE3D5;" alt="Portfolio vs SPY">
+  </td></tr>
+  <tr><td style="padding:8px 36px 24px;">
+    <img src="{{ chart_src.top_movers }}" width="568" style="width:100%;max-width:568px;border-radius:8px;display:block;border:1px solid #EAE3D5;" alt="Top Movers">
+  </td></tr>
+
+  <!-- ACTIVE RECOMMENDATIONS -->
+  {% if recommendations %}
+  <tr><td style="padding:0 36px 24px;">
+    <div style="border-top:1px solid #EAE3D5;padding-top:22px;">
+    <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#9C4A28;font-weight:600;margin-bottom:14px;">Active Recommendations</div>
+    {% for rec in recommendations %}
+    <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #EAE3D5;border-radius:10px;margin-bottom:10px;">
+      <tr><td style="padding:14px 18px;">
+        <table width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td>
+              <span style="font-size:15px;font-weight:700;color:#29261F;">{{ rec.ticker }}</span>
+              <span style="font-size:10px;font-weight:700;letter-spacing:1px;padding:3px 9px;border-radius:20px;margin-left:8px;
+                {% if rec.action == 'buy' %}background-color:#E3F0E8;color:#1E6B47;
+                {% elif rec.action == 'trim' %}background-color:#F7E5E0;color:#9C3722;
+                {% elif rec.action == 'watch' %}background-color:#F5EAD1;color:#8A6516;
+                {% else %}background-color:#E4EAF1;color:#33608C;{% endif %}">
+                {{ rec.action | upper }}
+              </span>
+              <span style="font-size:11px;color:#8A857A;margin-left:8px;">{{ rec.conviction }} conviction</span>
+            </td>
+            <td align="right" style="font-size:11px;color:#8A857A;">{{ rec.horizon_remaining }}d remaining</td>
+          </tr>
+          <tr><td colspan="2" style="padding-top:8px;font-size:12.5px;color:#57534A;line-height:1.6;">{{ rec.synthesis }}</td></tr>
+          {% if rec.key_signals %}
+          <tr><td colspan="2" style="padding-top:8px;">
+            {% for signal in rec.key_signals %}
+            <span style="font-size:10px;background-color:#F5EFE3;color:#8A857A;border-radius:4px;padding:2px 8px;margin-right:4px;display:inline-block;margin-bottom:4px;">{{ signal[:72] }}{% if signal|length > 72 %}&hellip;{% endif %}</span>
+            {% endfor %}
+          </td></tr>
+          {% endif %}
+        </table>
+      </td></tr>
+    </table>
+    {% endfor %}
+    </div>
+  </td></tr>
+  {% endif %}
+
+  <!-- ENTRY OPPORTUNITIES -->
+  {% if entry_opportunities %}
+  <tr><td style="padding:0 36px 24px;">
+    <div style="border-top:1px solid #EAE3D5;padding-top:22px;">
+    <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#9C4A28;font-weight:600;margin-bottom:4px;">Entry Opportunities</div>
+    <div style="font-size:11px;color:#8A857A;margin-bottom:14px;">Watchlist candidates scored by signal strength &mdash; not currently held</div>
+    {% for opp in entry_opportunities %}
+    <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #EAE3D5;border-radius:10px;margin-bottom:10px;">
+      <tr><td style="padding:14px 18px;">
+        <table width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td>
+              <span style="font-size:15px;font-weight:700;color:#29261F;">{{ opp.ticker }}</span>
+              <span style="font-size:10px;font-weight:700;letter-spacing:1px;padding:3px 9px;border-radius:20px;margin-left:8px;
+                {% if opp.action == 'buy' %}background-color:#E3F0E8;color:#1E6B47;
+                {% else %}background-color:#F5EAD1;color:#8A6516;{% endif %}">
+                {{ opp.action | upper }}
+              </span>
+              <span style="font-size:11px;color:#8A857A;margin-left:8px;">{{ opp.conviction }} conviction</span>
+              {% if opp.sector %}
+              <span style="font-size:9px;background-color:#E4EAF1;color:#33608C;border-radius:3px;padding:1px 6px;margin-left:6px;">{{ opp.sector }}</span>
+              {% endif %}
+            </td>
+            <td align="right" style="font-size:11px;color:#8A857A;">{{ opp.horizon_remaining }}d window</td>
+          </tr>
+          <tr><td colspan="2" style="padding-top:8px;font-size:12.5px;color:#57534A;line-height:1.6;">{{ opp.synthesis }}</td></tr>
+          <tr><td colspan="2" style="padding-top:10px;">
+            <table width="100%" cellpadding="0" cellspacing="0">
+              <tr>
+                <td width="50%" style="padding-right:8px;vertical-align:top;">
+                  <div style="font-size:9px;color:#1E6B47;letter-spacing:1px;font-weight:700;margin-bottom:4px;">BULL</div>
+                  <div style="font-size:11px;color:#57534A;line-height:1.5;">{{ opp.bull_case }}</div>
+                </td>
+                <td width="50%" style="padding-left:8px;vertical-align:top;border-left:1px solid #F0EADC;">
+                  <div style="font-size:9px;color:#9C3722;letter-spacing:1px;font-weight:700;margin-bottom:4px;padding-left:8px;">BEAR</div>
+                  <div style="font-size:11px;color:#57534A;line-height:1.5;padding-left:8px;">{{ opp.bear_case }}</div>
+                </td>
+              </tr>
+            </table>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+    {% endfor %}
+    </div>
+  </td></tr>
+  {% endif %}
+
+  <!-- TOP NEWS -->
+  {% if news_items %}
+  <tr><td style="padding:0 36px 24px;">
+    <div style="border-top:1px solid #EAE3D5;padding-top:22px;">
+    <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#9C4A28;font-weight:600;margin-bottom:14px;">Top News</div>
+    {% for item in news_items %}
+    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:12px;">
+      <tr>
+        <td width="3" bgcolor="{% if loop.first %}#C15F3C{% else %}#E5DDCC{% endif %}" style="width:3px;background-color:{% if loop.first %}#C15F3C{% else %}#E5DDCC{% endif %};border-radius:2px;font-size:1px;">&nbsp;</td>
+        <td style="padding-left:14px;">
+          <div style="font-size:10px;color:#8A857A;margin-bottom:3px;">
+            <span style="font-weight:700;color:#57534A;">{{ item.ticker }}</span>
+            {% if item.source %}&nbsp;&middot;&nbsp;{{ item.source }}{% endif %}
+          </div>
+          <div style="font-size:13px;color:#29261F;line-height:1.5;">{{ item.headline }}</div>
+        </td>
+      </tr>
+    </table>
+    {% endfor %}
+    </div>
+  </td></tr>
+  {% endif %}
+
+  <!-- MARKET CONTEXT -->
+  <tr><td style="padding:0 36px 24px;">
+    <div style="border-top:1px solid #EAE3D5;padding-top:22px;">
+    <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#9C4A28;font-weight:600;margin-bottom:14px;">Market Context</div>
+    <table width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        {% for item in market_context %}
+        <td width="25%" style="padding:0 4px;">
+          <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F5EFE3" style="background-color:#F5EFE3;border:1px solid #E5DDCC;border-radius:10px;">
+            <tr><td style="padding:12px 8px;text-align:center;">
+              <div style="font-size:9px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;margin-bottom:5px;">{{ item.label }}</div>
+              <div style="font-size:16px;font-weight:700;color:#29261F;">{{ item.value }}</div>
+              {% if item.change is defined and item.change is not none %}
+              <div style="font-size:10px;font-weight:600;color:{{ '#1E7A50' if item.change >= 0 else '#B3402E' }};margin-top:3px;">
+                {{ '+' if item.change >= 0 else '' }}{{ "%.2f"|format(item.change) }}%
+              </div>
+              {% endif %}
+            </td></tr>
+          </table>
+        </td>
+        {% endfor %}
+      </tr>
+    </table>
+    </div>
+  </td></tr>
+
+  <!-- PAPER PORTFOLIO -->
+  {% if paper %}
+  <tr><td style="padding:0 36px 24px;">
+    <div style="border-top:1px solid #EAE3D5;padding-top:22px;">
+    <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#9C4A28;font-weight:600;margin-bottom:4px;">Paper Portfolio</div>
+    <div style="font-size:11px;color:#8A857A;margin-bottom:14px;">Virtual book applying the agent's own calls with sizing rules &mdash; since {{ paper.since }}</div>
+    <table width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td width="33%" style="padding:0 4px;">
+          <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F5EFE3" style="background-color:#F5EFE3;border:1px solid #E5DDCC;border-radius:10px;">
+            <tr><td style="padding:14px 8px;text-align:center;">
+              <div style="font-size:9px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;margin-bottom:5px;">Paper NAV</div>
+              <div style="font-size:22px;font-weight:700;color:#29261F;">${{ "{:,.0f}".format(paper.nav) }}</div>
+              <div style="font-size:10px;color:#8A857A;margin-top:3px;">{{ paper.positions }} positions</div>
+            </td></tr>
+          </table>
+        </td>
+        <td width="33%" style="padding:0 4px;">
+          <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F5EFE3" style="background-color:#F5EFE3;border:1px solid #E5DDCC;border-radius:10px;">
+            <tr><td style="padding:14px 8px;text-align:center;">
+              <div style="font-size:9px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;margin-bottom:5px;">Total Return</div>
+              <div style="font-size:22px;font-weight:700;color:{{ '#1E7A50' if paper.total_return_pct >= 0 else '#B3402E' }};">
+                {{ '+' if paper.total_return_pct >= 0 else '' }}{{ "%.2f"|format(paper.total_return_pct) }}%
+              </div>
+              <div style="font-size:10px;color:#8A857A;margin-top:3px;">SPY: {{ '+' if paper.spy_return_pct >= 0 else '' }}{{ "%.2f"|format(paper.spy_return_pct) }}%</div>
+            </td></tr>
+          </table>
+        </td>
+        <td width="33%" style="padding:0 4px;">
+          <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F5EFE3" style="background-color:#F5EFE3;border:1px solid #E5DDCC;border-radius:10px;">
+            <tr><td style="padding:14px 8px;text-align:center;">
+              <div style="font-size:9px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;margin-bottom:5px;">vs SPY</div>
+              <div style="font-size:22px;font-weight:700;color:{{ '#1E7A50' if paper.excess_pct >= 0 else '#B3402E' }};">
+                {{ '+' if paper.excess_pct >= 0 else '' }}{{ "%.2f"|format(paper.excess_pct) }}%
+              </div>
+              <div style="font-size:10px;color:#8A857A;margin-top:3px;">excess return</div>
+            </td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    </div>
+  </td></tr>
+  {% endif %}
+
+  <!-- AGENT PERFORMANCE -->
+  {% if eval_summary %}
+  <tr><td style="padding:0 36px 24px;">
+    <div style="border-top:1px solid #EAE3D5;padding-top:22px;">
+    <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#9C4A28;font-weight:600;margin-bottom:14px;">Agent Performance</div>
+    <table width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td width="33%" style="padding:0 4px;">
+          <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F5EFE3" style="background-color:#F5EFE3;border:1px solid #E5DDCC;border-radius:10px;">
+            <tr><td style="padding:14px 8px;text-align:center;">
+              <div style="font-size:9px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;margin-bottom:5px;">Direction Accuracy</div>
+              <div style="font-size:22px;font-weight:700;color:#29261F;">{{ eval_summary.accuracy_pct }}%</div>
+              <div style="font-size:10px;color:#8A857A;margin-top:3px;">{{ eval_summary.total }} calls evaluated</div>
+            </td></tr>
+          </table>
+        </td>
+        <td width="33%" style="padding:0 4px;">
+          <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F5EFE3" style="background-color:#F5EFE3;border:1px solid #E5DDCC;border-radius:10px;">
+            <tr><td style="padding:14px 8px;text-align:center;">
+              <div style="font-size:9px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;margin-bottom:5px;">Avg Alpha vs SPY</div>
+              <div style="font-size:22px;font-weight:700;color:{{ '#1E7A50' if eval_summary.avg_alpha >= 0 else '#B3402E' }};">
+                {{ '+' if eval_summary.avg_alpha >= 0 else '' }}{{ "%.1f"|format(eval_summary.avg_alpha) }}%
+              </div>
+              <div style="font-size:10px;color:#8A857A;margin-top:3px;">per recommendation</div>
+            </td></tr>
+          </table>
+        </td>
+        <td width="33%" style="padding:0 4px;">
+          <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F5EFE3" style="background-color:#F5EFE3;border:1px solid #E5DDCC;border-radius:10px;">
+            <tr><td style="padding:14px 8px;text-align:center;">
+              <div style="font-size:9px;letter-spacing:0.5px;color:#8A857A;text-transform:uppercase;margin-bottom:5px;">High Conv Accuracy</div>
+              <div style="font-size:22px;font-weight:700;color:#29261F;">{{ eval_summary.high_conv_accuracy_pct }}%</div>
+              <div style="font-size:10px;color:#8A857A;margin-top:3px;">{{ eval_summary.high_conv_total }} high conv calls</div>
+            </td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+    {% if eval_summary.has_chart %}
+    <div style="margin-top:12px;">
+      <img src="{{ chart_src.accuracy }}" width="568" style="width:100%;max-width:568px;border-radius:8px;display:block;border:1px solid #EAE3D5;" alt="Recommendation Accuracy">
+    </div>
+    {% endif %}
+    </div>
+  </td></tr>
+  {% endif %}
+
+  <!-- WEEKLY DEEP DIVE (Sundays only) -->
+  {% if is_weekly %}
+
+  {% if weekly.full_analysis %}
+  <tr><td style="padding:0 36px 24px;">
+    <div style="border-top:2px solid #C15F3C;padding-top:22px;">
+    <div style="font-family:Georgia,'Times New Roman',serif;font-size:19px;color:#29261F;margin-bottom:4px;">Weekly Deep Dive</div>
+    <div style="font-size:11px;color:#8A857A;margin-bottom:18px;">Full position-by-position analysis</div>
+    {% for rec in weekly.full_analysis %}
+    <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#FFFFFF" style="background-color:#FFFFFF;border:1px solid #EAE3D5;border-radius:10px;margin-bottom:12px;">
+      <tr><td style="padding:16px 18px;">
+        <div style="margin-bottom:10px;">
+          <span style="font-size:15px;font-weight:700;color:#29261F;">{{ rec.ticker }}</span>
+          <span style="font-size:10px;font-weight:700;letter-spacing:1px;padding:3px 9px;border-radius:20px;margin-left:8px;
+            {% if rec.action == 'buy' %}background-color:#E3F0E8;color:#1E6B47;
+            {% elif rec.action == 'trim' %}background-color:#F7E5E0;color:#9C3722;
+            {% elif rec.action == 'watch' %}background-color:#F5EAD1;color:#8A6516;
+            {% else %}background-color:#E4EAF1;color:#33608C;{% endif %}">
+            {{ rec.action | upper }}
+          </span>
+          <span style="font-size:11px;color:#8A857A;margin-left:8px;">{{ rec.conviction }} conviction &middot; {{ rec.predicted_horizon_days }}d horizon</span>
+        </div>
+        <table width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td width="50%" style="padding-right:10px;vertical-align:top;">
+              <div style="font-size:9px;color:#1E6B47;letter-spacing:1px;font-weight:700;margin-bottom:5px;">BULL CASE</div>
+              <div style="font-size:12px;color:#57534A;line-height:1.6;">{{ rec.bull_case }}</div>
+            </td>
+            <td width="50%" style="padding-left:10px;vertical-align:top;border-left:1px solid #F0EADC;">
+              <div style="font-size:9px;color:#9C3722;letter-spacing:1px;font-weight:700;margin-bottom:5px;">BEAR CASE</div>
+              <div style="font-size:12px;color:#57534A;line-height:1.6;">{{ rec.bear_case }}</div>
+            </td>
+          </tr>
+        </table>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid #F0EADC;">
+          <div style="font-size:9px;color:#8A857A;letter-spacing:1px;font-weight:700;margin-bottom:4px;">SYNTHESIS</div>
+          <div style="font-size:12.5px;color:#29261F;line-height:1.6;">{{ rec.synthesis }}</div>
+        </div>
+      </td></tr>
+    </table>
+    {% endfor %}
+    </div>
+  </td></tr>
+  {% endif %}
+
+  {% if weekly.macro_narrative %}
+  <tr><td style="padding:0 36px 24px;">
+    <div style="border-top:1px solid #EAE3D5;padding-top:22px;">
+    <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#9C4A28;font-weight:600;margin-bottom:12px;">Macro Outlook</div>
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td width="3" bgcolor="#C15F3C" style="width:3px;background-color:#C15F3C;border-radius:2px;font-size:1px;">&nbsp;</td>
+      <td style="padding-left:16px;font-size:13px;color:#57534A;line-height:1.8;">{{ weekly.macro_narrative }}</td>
+    </tr></table>
+    </div>
+  </td></tr>
+  {% endif %}
+
+  {% if weekly.has_sector_chart %}
+  <tr><td style="padding:0 36px 24px;">
+    <div style="border-top:1px solid #EAE3D5;padding-top:22px;">
+    <img src="{{ chart_src.sector }}" width="568" style="width:100%;max-width:568px;border-radius:8px;display:block;border:1px solid #EAE3D5;" alt="Sector Allocation">
+    </div>
+  </td></tr>
+  {% endif %}
+
+  {% if weekly.lessons %}
+  <tr><td style="padding:0 36px 24px;">
+    <div style="border-top:1px solid #EAE3D5;padding-top:22px;">
+    <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#9C4A28;font-weight:600;margin-bottom:12px;">What the Agent Learned This Week</div>
+    <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#F5EFE3" style="background-color:#F5EFE3;border:1px solid #E5DDCC;border-radius:10px;">
+      <tr><td style="padding:16px 18px;">
+        <div style="font-size:12px;color:#57534A;line-height:1.8;white-space:pre-line;">{{ weekly.lessons }}</div>
+      </td></tr>
+    </table>
+    </div>
+  </td></tr>
+  {% endif %}
+
+  {% endif %} {# end is_weekly #}
+
+  <!-- FOOTER -->
+  <tr><td style="padding:20px 36px 26px;border-top:1px solid #EAE3D5;">
+    <div style="font-size:11px;color:#A8A296;text-align:center;line-height:1.8;">
+      Stock Report Agent &nbsp;&middot;&nbsp; Analysis only &mdash; not financial advice &nbsp;&middot;&nbsp; No trades placed automatically<br>
+      Generated {{ report_date }} &nbsp;&middot;&nbsp; All recommendations tracked in the eval database
+    </div>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>

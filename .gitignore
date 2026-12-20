@@ -1,0 +1,39 @@
+# Environment — never commit API keys
+.env
+
+# Database and generated data
+/data/
+
+# Generated reports
+/reports/
+
+# Scheduler logs
+/logs/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local run artifacts
+*.log
+*.bat

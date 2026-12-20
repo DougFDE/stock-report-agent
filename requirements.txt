@@ -1,0 +1,12 @@
+anthropic>=0.40.0
+mcp>=1.0.0
+finnhub-python>=2.4.20
+yfinance>=0.2.50
+pandas>=2.0.0
+requests>=2.31.0
+python-dotenv>=1.0.0
+apscheduler>=3.10.4
+jinja2>=3.1.4
+matplotlib>=3.8.0
+seaborn>=0.13.0
+fredapi>=0.5.2

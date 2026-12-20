@@ -1,0 +1,118 @@
+name: Stock Agent
+
+# Manual-only in this copy. The original runs on cron (daily brief, market-close eval,
+# weekly deep dive, monthly improvement round) and commits the SQLite DB back to the repo.
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'Job to run'
+        required: true
+        default: 'daily'
+        type: choice
+        options: [daily, eval, weekly, improve]
+
+concurrency:
+  group: stock-agent
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    # Batch API polling in the monthly improvement round can take up to ~1h
+    timeout-minutes: 120
+    env:
+      TZ: America/New_York
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ANTHROPIC_MODEL: ${{ secrets.ANTHROPIC_MODEL }}
+      FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+      REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
+      PUBLIC_COM_SECRET: ${{ secrets.PUBLIC_COM_SECRET }}
+      PUBLIC_COM_ACCOUNT_ID: ${{ secrets.PUBLIC_COM_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Route job (ET window gate + ran-today dedup)
+        id: route
+        run: |
+          FLAG=""
+          JOB=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            case "${{ inputs.job }}" in
+              daily)   FLAG="--now";        JOB="daily" ;;
+              eval)    FLAG="--now-eval";   JOB="eval" ;;
+              weekly)  FLAG="--now-weekly"; JOB="weekly" ;;
+              improve) FLAG="IMPROVE";      JOB="improve" ;;
+            esac
+          else
+            HOUR=$(date +%H)   # TZ is America/New_York
+            DOW=$(date +%u)    # 1=Mon ... 7=Sun
+            # Wide windows tolerate GitHub cron delays; the marker below
+            # prevents the two DST crons from double-running in a window.
+            if [ "$DOW" -le 5 ] && [ "$HOUR" -ge 7 ]  && [ "$HOUR" -le 10 ]; then FLAG="--now";        JOB="daily"; fi
+            if [ "$DOW" -le 5 ] && [ "$HOUR" -ge 16 ] && [ "$HOUR" -le 19 ]; then FLAG="--now-eval";   JOB="eval"; fi
+            if [ "$DOW" = "7" ] && [ "$HOUR" -ge 20 ]; then FLAG="--now-weekly"; JOB="weekly"; fi
+            if [ "$(date +%d)" = "01" ] && [ "$HOUR" -ge 12 ] && [ "$HOUR" -le 15 ]; then FLAG="IMPROVE"; JOB="improve"; fi
+            TODAY=$(date +%F)
+            if [ -n "$JOB" ] && [ -f data/last_runs.json ] && grep -q "\"$JOB\": \"$TODAY\"" data/last_runs.json; then
+              echo "$JOB already ran today — skipping."
+              FLAG=""; JOB=""
+            fi
+            if [ -z "$FLAG" ]; then
+              echo "No job due (ET hour=$HOUR dow=$DOW)."
+            fi
+          fi
+          echo "flag=$FLAG" >> "$GITHUB_OUTPUT"
+          echo "job=$JOB" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        if: steps.route.outputs.flag != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Set up uv (for Public.com MCP server)
+        if: steps.route.outputs.flag != ''
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        if: steps.route.outputs.flag != ''
+        run: pip install -r requirements.txt
+
+      - name: Run job
+        if: steps.route.outputs.flag != ''
+        run: |
+          if [ "${{ steps.route.outputs.flag }}" = "IMPROVE" ]; then
+            python improve.py --days 30
+          else
+            python scheduler.py ${{ steps.route.outputs.flag }}
+          fi
+
+      - name: Commit database back
+        if: steps.route.outputs.flag != ''
+        run: |
+          git config user.name "stock-agent-bot"
+          git config user.email "actions@users.noreply.github.com"
+          mkdir -p data
+          TODAY=$(date +%F)
+          JOB="${{ steps.route.outputs.job }}"
+          if [ -f data/last_runs.json ]; then
+            jq --arg j "$JOB" --arg d "$TODAY" '.[$j] = $d' data/last_runs.json > /tmp/lr.json && mv /tmp/lr.json data/last_runs.json
+          else
+            printf '{"%s": "%s"}\n' "$JOB" "$TODAY" > data/last_runs.json
+          fi
+          git add -f data/agent.db data/last_runs.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Update agent state ($TODAY $JOB) [skip ci]"
+            git pull --rebase origin master
+            git push
+          fi
